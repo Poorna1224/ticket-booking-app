@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: online-ticket-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: online_ticket_booking
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # If you need host access for Workbench/DBeaver, uncomment:
+    # ports:
+    #   - "3307:3306"          # host:container
+
+  backend:
+    build:
+      context: ./Backend
+      dockerfile: docker-backend
+    container_name: online-ticket-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/online_ticket_booking?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_SHOW_SQL: false
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://frontend:80
+      APP_JWT_SECRET: change-this-secret-for-production-environment
+      APP_JWT_EXPIRATION_MINUTES: 120
+    ports:
+      - "8081:8081"           # backend reachable at http://localhost:8081
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend/ticket-booking-system
+      dockerfile: docker-frontend
+    container_name: online-ticket-frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"             # frontend at http://localhost:3000
+    restart: unless-stopped
+    # If your nginx.conf proxies /api to the backend, it will reach service name "backend" on port 8081
+
+volumes:
+  mysql_data: {}
